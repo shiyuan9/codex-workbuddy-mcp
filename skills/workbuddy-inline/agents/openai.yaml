@@ -1,0 +1,4 @@
+interface:
+  display_name: "WorkBuddy 问答"
+  short_description: "在当前对话用一张可折叠卡片展示 Codex 提问与 WorkBuddy 回复"
+  default_prompt: "请用 $workbuddy-inline 展示最近一次 WorkBuddy 问答。"

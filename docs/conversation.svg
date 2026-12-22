@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="278" viewBox="0 0 800 278" role="img" aria-labelledby="title">
+<title id="title">示例：Codex 提问 5+6 等于多少，WorkBuddy 回答 11</title>
+<rect x="1" y="1" width="798" height="276" rx="19" fill="#f7f8fb" stroke="#dce2ed"/>
+<path d="M2 54h796" stroke="#dce2ed"/>
+<g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="#202737" font-size="15">
+<text x="24" y="34" font-weight="600">WorkBuddy 对话</text>
+<text x="165" y="34" fill="#616b7b" font-size="13">DeepSeek V4.1 Flash</text>
+<rect x="644" y="14" width="82" height="26" rx="13" fill="#e1f5ec"/>
+<text x="655" y="32" fill="#14734c" font-size="13">✓ 已完成</text>
+<text x="743" y="32" fill="#626b7a" font-size="13">8 秒</text>
+<rect x="740" y="90" width="36" height="36" rx="11" fill="#e3eaff"/>
+<text x="758" y="114" text-anchor="middle" fill="#345ee4" font-weight="600">C</text>
+<text x="728" y="89" font-size="13" text-anchor="end" fill="#626b7a">Codex</text>
+<path d="M610 97H724Q728 97 728 101V125Q728 141 712 141H610Q594 141 594 125V113Q594 97 610 97Z" fill="#345ee4"/>
+<text x="661" y="125" fill="#fff" text-anchor="middle">5+6 等于多少？</text>
+<rect x="24" y="176" width="36" height="36" rx="11" fill="#e3eaff"/>
+<text x="42" y="200" text-anchor="middle" fill="#345ee4" font-weight="600">W</text>
+<text x="72" y="175" font-size="13" fill="#626b7a">WorkBuddy</text>
+<path d="M76 184H111Q127 184 127 200V212Q127 228 111 228H88Q72 228 72 212V188Q72 184 76 184Z" fill="#fff" stroke="#e0e5ee"/>
+<text x="99" y="212" text-anchor="middle" font-weight="600" font-size="18">11</text>
+</g></svg>
