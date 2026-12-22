@@ -13,7 +13,7 @@ from markdown_it import MarkdownIt
 from . import monitor
 from .icons import avatar
 
-TEMPLATE = Path(__file__).with_name("workbuddy-card.html")
+TEMPLATE = Path(__file__).with_name("workbuddy-card_V1.html")
 
 
 def textblock(text, question=False):

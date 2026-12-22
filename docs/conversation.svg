@@ -1,13 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="278" viewBox="0 0 800 278" role="img" aria-labelledby="title">
 <title id="title">示例：Codex 提问 5+6 等于多少，WorkBuddy 回答 11</title>
-<rect x="1" y="1" width="798" height="276" rx="19" fill="#f7f8fb" stroke="#dce2ed"/>
-<path d="M2 54h796" stroke="#dce2ed"/>
+<rect width="800" height="278" rx="20" fill="#203257"/>
+<rect x="3" y="53" width="794" height="222" rx="17" fill="#f1f5fc"/>
+<g fill="none" stroke="#a9caff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path transform="translate(24 15)" d="M4 16V18l4-3h6a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6q0 2 2 3Z M10 18h6l4 3v-3q2-1 2-3V9q0-2-2-2.7M6 8h7M6 11h4"/>
+<path d="M182 18V35" opacity=".45" stroke-width="1"/>
+<path d="m760 25 5 5 5-5"/>
+</g>
 <g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="#202737" font-size="15">
-<text x="24" y="34" font-weight="600">WorkBuddy 对话</text>
-<text x="165" y="34" fill="#616b7b" font-size="13">DeepSeek V4.1 Flash</text>
-<rect x="644" y="14" width="82" height="26" rx="13" fill="#e1f5ec"/>
-<text x="655" y="32" fill="#14734c" font-size="13">✓ 已完成</text>
-<text x="743" y="32" fill="#626b7a" font-size="13">8 秒</text>
+<text x="58" y="32" font-weight="600" fill="#fff">WorkBuddy 对话</text>
+<text x="196" y="32" fill="#c7d6f1" font-size="13">DeepSeek V4.1 Flash</text>
+<text x="635" y="32" fill="#9bf0d5" font-size="13">✓ 已完成</text>
+<text x="710" y="32" fill="#c7d6f1" font-size="13">8 秒</text>
 <rect x="740" y="90" width="36" height="36" rx="11" fill="#e3eaff"/>
 <text x="758" y="114" text-anchor="middle" fill="#345ee4" font-weight="600">C</text>
 <text x="728" y="89" font-size="13" text-anchor="end" fill="#626b7a">Codex</text>

@@ -4,27 +4,38 @@
  --ink:light-dark(#1c2430,#f1f3f8); --sub:light-dark(#626b7a,#abb3c3); --edge:light-dark(#e0e5ee,#383e49);
  --paper:light-dark(#ffffff,#20232a); --tint:light-dark(#f5f8fe,#262c38); --brand:light-dark(#365edc,#94b5ff);
  --signal:light-dark(#087655,#70dcb4); --signal-bg:light-dark(#e9f8f1,#183d34);
- --pad:clamp(14px,3.3cqi,23px); container-type:inline-size;
+ --pad:clamp(12px,3.3cqi,23px); container-type:inline-size;
+ --rim:light-dark(#203257,#637ba9); --shell:light-dark(#203257,#233353);
+ --title:light-dark(#fff,#f7faff); --caption:light-dark(#c7d6f1,#cfddfa);
+ --pane:light-dark(#f1f5fc,#161e2c); --radius:20px; --thick:3px;
  font:14px/1.65 "Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
- color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:18px;
- overflow:hidden; margin:3px 1px 6px; text-align:left;
+ color:var(--ink); background:var(--shell); border:var(--thick) solid var(--rim); border-radius:var(--radius);
+ overflow:hidden; margin:3px 2px 8px; text-align:left;
+ box-shadow:0 4px 10px -4px light-dark(#16295144,#0008);
 }
+#wb-@@ID@@[data-result="ok"]{--signal:light-dark(#9bf0d5,#95eac5)}
 #wb-@@ID@@[data-result="error"]{--signal:light-dark(#af3b29,#ffb3a3);--signal-bg:light-dark(#fff2ed,#472723)}
 #wb-@@ID@@[data-result="paused"]{--signal:var(--sub);--signal-bg:var(--tint)}
 #wb-@@ID@@ *{box-sizing:border-box}
-#wb-@@ID@@ summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:12px var(--pad);user-select:none;background:var(--paper)}
+#wb-@@ID@@ summary{display:flex;align-items:center;gap:10px;list-style:none;padding:12px var(--pad);user-select:none;background:var(--paper)}
+#wb-@@ID@@>details>summary{background:var(--shell);color:var(--title);padding:11px var(--pad) 13px;min-height:50px}
+#wb-@@ID@@>details>summary:hover{background:color-mix(in srgb,var(--shell) 94%,var(--title))}
+#wb-@@ID@@>details>summary:focus-visible{outline-color:var(--caption)}
+#wb-@@ID@@ .wb-mark{color:light-dark(#a9caff,#b2cdff)}
 #wb-@@ID@@ summary::-webkit-details-marker{display:none}
 #wb-@@ID@@ summary:focus-visible{outline:2px solid var(--brand);outline-offset:-3px;border-radius:14px}
 #wb-@@ID@@ svg{display:block;flex:none}
 #wb-@@ID@@ .wb-name{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-width:0;line-height:1.5}
-#wb-@@ID@@ .wb-name b{font-size:14px;font-weight:600;letter-spacing:-.15px}
-#wb-@@ID@@ small{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
-#wb-@@ID@@ .wb-model{border-left:1px solid var(--edge);padding-left:12px}
-#wb-@@ID@@ .wb-state{display:flex;align-items:center;gap:5px;background:var(--signal-bg);color:var(--signal);margin-left:auto;white-space:nowrap;border-radius:99px;padding:3px 9px;font-size:12px;font-weight:550}
+#wb-@@ID@@ .wb-name b{font-size:15px;font-weight:600;letter-spacing:-.15px}
+#wb-@@ID@@ small{font-size:12px;color:var(--caption);overflow-wrap:anywhere}
+#wb-@@ID@@ .wb-model{border-left:1px solid color-mix(in srgb,var(--caption) 40%,transparent);padding-left:12px}
+#wb-@@ID@@ .wb-state{display:flex;align-items:center;gap:5px;color:var(--signal);margin-left:auto;white-space:nowrap;font-size:12px;font-weight:550}
+#wb-@@ID@@[data-result="error"] .wb-state{color:light-dark(#ffb6a4,#ffc3b1)}
+#wb-@@ID@@[data-result="paused"] .wb-state{color:var(--caption)}
 #wb-@@ID@@ .wb-time{white-space:nowrap;font-variant-numeric:tabular-nums}
-#wb-@@ID@@ .wb-arrow{color:var(--sub);transform:rotate(-90deg)}
+#wb-@@ID@@ .wb-arrow{color:var(--caption);transform:rotate(-90deg);margin-left:3px}
 #wb-@@ID@@ details[open] .wb-arrow{transform:rotate(0)}
-#wb-@@ID@@ .wb-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:18px var(--pad) 22px;border-top:1px solid var(--edge);background:light-dark(#f7f8fb,#191b20)}
+#wb-@@ID@@ .wb-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:18px var(--pad) 22px;border-radius:calc(var(--radius) - var(--thick));background:var(--pane)}
 #wb-@@ID@@ .wb-line{display:flex;align-items:flex-start;gap:10px;min-width:0}
 #wb-@@ID@@ .wb-line>div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:min(83%,calc(100% - 48px))}
 #wb-@@ID@@ .wb-q{flex-direction:row-reverse}
@@ -56,7 +67,7 @@
  #wb-@@ID@@ .wb-model{border:0;padding:0;font-size:11px}
  #wb-@@ID@@ summary{gap:8px}
  #wb-@@ID@@ .wb-name b{font-size:15px}
- #wb-@@ID@@ .wb-state{padding:2px 7px}
+ #wb-@@ID@@ .wb-state{padding:2px 0}
 }
 @container (max-width:355px){
  #wb-@@ID@@ .wb-time{display:none}
@@ -65,8 +76,8 @@
 }
 </style>
 <details open>
-<summary aria-label="展开或收起 WorkBuddy 对话">
- <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 16V18l4-3h6a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6q0 2 2 3Z"/><path d="M10 18h6l4 3v-3q2-1 2-3V9q0-2-2-2.7M6 8h7M6 11h4"/></svg>
+<summary class="cursor-interaction" aria-label="展开或收起 WorkBuddy 对话">
+ <svg class="wb-mark" width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 16V18l4-3h6a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6q0 2 2 3Z"/><path d="M10 18h6l4 3v-3q2-1 2-3V9q0-2-2-2.7M6 8h7M6 11h4"/></svg>
  <span class="wb-name"><b>WorkBuddy 对话</b><small class="wb-model">@@MODEL@@</small></span>
  <span class="wb-state"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@@ICON@@"/></svg>@@STATUS@@</span>
  <small class="wb-time">@@TIME@@</small>
