@@ -94,6 +94,19 @@ class ReviewSessionTests(unittest.TestCase):
         registry = json.loads(registry_path().read_text(encoding="utf-8"))
         self.assertEqual(registry["sessions"][session_id]["identity"], "S3")
 
+    def test_legacy_session_accepts_original_absolute_spelling(self) -> None:
+        session_id = str(uuid.uuid4())
+        alias = self.cwd / ".." / self.cwd.name / self.target.name
+        self._transcript(session_id, f"你是 S3\n审查目标：{alias}")
+        resume = prepare_review_resume(session_id, "S3", str(self.cwd), str(alias))
+        self.assertEqual(resume.target, str(self.target.resolve()))
+
+    def test_legacy_session_rejects_longer_filename(self) -> None:
+        session_id = str(uuid.uuid4())
+        self._transcript(session_id, f"你是 S3\n审查目标：{self.target}.bak")
+        with self.assertRaisesRegex(ValueError, "不包含当前审查目标"):
+            prepare_review_resume(session_id, "S3", str(self.cwd), str(self.target))
+
     def test_legacy_session_is_rejected_when_target_is_not_in_transcript(self) -> None:
         session_id = str(uuid.uuid4())
         self._transcript(session_id, "你是 S2\n审查另一个文件")
@@ -142,6 +155,14 @@ class ReviewSessionTests(unittest.TestCase):
             find_review_session("S2", str(self.cwd), str(self.target)),
             newer,
         )
+
+    def test_rebinding_in_same_clock_tick_selects_last_write(self) -> None:
+        first, second = str(uuid.uuid4()), str(uuid.uuid4())
+        args = ("S2", str(self.cwd), str(self.target))
+        with patch("workbuddy_bridge.review_sessions.time.time", return_value=1.0):
+            for sid in (first, second, first):
+                bind_review_session(sid, *args)
+                self.assertEqual(find_review_session(*args), sid)
 
     def test_resume_requires_explicit_review_target(self) -> None:
         result = workbuddy_start(

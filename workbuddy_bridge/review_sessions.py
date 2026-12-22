@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 import threading
 import time
 import uuid
@@ -162,10 +164,14 @@ def bind_review_session(
         raise ValueError(f"{identity} 不是代码审查身份")
     normalized_cwd = str(Path(cwd).resolve())
     normalized_target = normalize_review_target(target, normalized_cwd)
-    now = time.time()
-
     with _REGISTRY_LOCK:
         sessions = _load_registry_unlocked()
+        # Windows can return the same clock tick for consecutive writes.
+        latest = max(
+            (float(entry.get("updated_at") or 0) for entry in sessions.values()),
+            default=0.0,
+        )
+        now = max(time.time(), math.nextafter(latest, math.inf))
         existing = sessions.get(session_id)
         if existing:
             expected = (
@@ -264,7 +270,21 @@ def prepare_review_resume(
             raise ValueError(
                 f"旧会话 {session_id} 的对话记录无法证明其身份为 {identity}"
             )
-        if normalized_target.casefold() not in combined.casefold():
+        # resolve() expands Windows short names. A persisted prompt can use
+        # the original absolute spelling of the very same file.
+        paths = {normalized_target}
+        supplied = Path(target.strip())
+        if supplied.is_absolute():
+            paths.add(str(supplied))
+        prompt = combined.replace("\\", "/").casefold()
+        if not any(
+            re.search(
+                re.escape(path.replace("\\", "/").casefold())
+                + r"""(?=$|[\s"'`»”’)\]}>，。；、：,;!?！？])""",
+                prompt,
+            )
+            for path in paths
+        ):
             raise ValueError(
                 f"旧会话 {session_id} 的对话记录不包含当前审查目标，拒绝续接"
             )
