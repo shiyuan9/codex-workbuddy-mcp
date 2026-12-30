@@ -9,7 +9,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from workbuddy_bridge import monitor
+from workbuddy_bridge import cli, cli_history, monitor
 from workbuddy_bridge.acp import (
     AcpClient,
     WorkBuddyError,
@@ -54,6 +54,9 @@ class TaskState:
     cwd: str
     identity: str = ""
     model: str = ""
+    transport: str = "auto"
+    runtime: str = ""
+    finalized: bool = False
     reasoning_effort: str = ""
     resume_session_id: str = ""
     review_target: str = ""
@@ -72,7 +75,7 @@ class TaskState:
     started_at: float | None = None
     finished_at: float | None = None
     cancel_requested: bool = False
-    client: AcpClient | None = None
+    client: AcpClient | cli.CliClient | None = None
     channel: SessionEventChannel | None = None
     condition: threading.Condition = field(default_factory=threading.Condition)
 
@@ -159,28 +162,86 @@ def _dispatch_prompt(
 
 
 def _public(task: TaskState) -> dict[str, Any]:
+    if not task.finalized and task.state in monitor.FINAL:
+        state = "finishing"
+    else:
+        state = task.state
     return {
         "task_id": task.task_id,
-        "state": task.state,
+        "state": state,
         "history": task.history,
         "session_id": task.session_id,
         "cwd": task.cwd,
         "identity": task.identity or None,
-        "model": task.model or "deepseek-v4.1-flash",
+        "runtime": task.runtime or None,
+        "model": task.model or None,
         "reasoning_effort": task.reasoning_effort or None,
         "resumed": task.resumed,
         "review_target": task.review_target or None,
         "resume_review": task.resume_review,
         "previous_sha256": task.previous_sha256,
         "current_sha256": task.current_sha256,
-        "answer": task.answer if task.state == "completed" else "",
-        "result": task.result if task.state == "completed" else None,
+        "answer": task.answer if state == "completed" else "",
+        "result": task.result if state == "completed" else None,
         "error": task.error,
         "created_at": task.created_at,
         "updated_at": task.updated_at,
         "started_at": task.started_at,
         "finished_at": task.finished_at,
     }
+
+
+def _run_cli(task: TaskState, timeout: float, log_event: Any) -> None:
+    if (
+        task.identity
+        or task.review_target
+        or task.resume_session_id
+        or task.reasoning_effort
+    ):
+        raise WorkBuddyError(
+            "独立 CLI 仅支持新建文本问答，角色、复审和推理强度需要桌面服务。"
+        )
+    task.runtime = "cli"
+    snapshot, task.history = cli_history.account_snapshot()
+    client = cli.CliClient(task.cwd, task.model, timeout)
+    task.client = client
+    task.session_id, actual = client.new_session(task.cwd)
+    if task.model and actual and task.model != actual:
+        raise WorkBuddyError("CLI 未选中指定模型，已停止发送。")
+    task.model = actual or task.model or "CLI 默认模型"
+    task.channel = SessionEventChannel(task.session_id, event_callback=log_event)
+    task.started_at = time.time()
+    task.state = "running"
+    monitor.safe(monitor.update, task)
+    if task.cancel_requested:
+        task.state = "cancelled"
+        return
+    reason = client.prompt(task.session_id, task.prompt, task.channel.feed)
+    with task.condition:
+        task.state = "finishing"
+    if reason == "cancelled" or task.cancel_requested:
+        task.state = "cancelled"
+        task.history = "not-synced"
+        return
+    if reason != "end_turn":
+        raise WorkBuddyError(f"CLI 任务未完成（{reason}）")
+    task.result = {"stopReason": reason}
+    task.answer = task.channel.answer()
+    if snapshot:
+        try:
+            task.history = cli_history.save(
+                snapshot,
+                task.session_id,
+                task.cwd,
+                task.prompt,
+                task.answer,
+                int(task.started_at * 1000),
+                int(time.time() * 1000),
+                task.channel.wait_for_title(0),
+            )
+        except Exception as exc:
+            task.history = f"history unavailable: {type(exc).__name__}"
+    task.state = "completed"
 
 
 def _run(task: TaskState, timeout_seconds: float) -> None:
@@ -230,7 +291,19 @@ def _run(task: TaskState, timeout_seconds: float) -> None:
         elif task.review_target:
             task.current_sha256 = target_sha256(task.review_target)
 
-        desktop = discover_desktop_server()
+        if task.transport == "cli":
+            _run_cli(task, timeout_seconds, log_event)
+            return
+        try:
+            desktop = discover_desktop_server()
+        except WorkBuddyError:
+            # No task has been created yet. Never retry after connecting/sending.
+            if task.transport != "auto" or not cli.command():
+                raise
+            _run_cli(task, timeout_seconds, log_event)
+            return
+        task.runtime = "desktop"
+        task.model = task.model or "deepseek-v4.1-flash"
         runtime = spawn_isolated_server(
             desktop,
             task.cwd,
@@ -335,8 +408,12 @@ def _run(task: TaskState, timeout_seconds: float) -> None:
             session_id=task.session_id,
         )
     finally:
-        if client:
-            client.close()
+        stream.close()
+        if task.client or client:
+            try:
+                (task.client or client).close()
+            except Exception:
+                pass
         if runtime:
             try:
                 kill_isolated_server(runtime)
@@ -344,19 +421,22 @@ def _run(task: TaskState, timeout_seconds: float) -> None:
                 pass
         if continuation_session_lock and continuation_session_lock.locked():
             continuation_session_lock.release()
-        activity_logger.close()
+        monitor.safe(activity_logger.close)
         task.client = None
         task.channel = None
         task.updated_at = time.time()
         task.finished_at = task.updated_at
+        if task.history == "pending" and task.state in {"cancelled", "failed"}:
+            task.history = "not-synced"
         monitor.safe(monitor.update, task, task.answer or "".join(stream.parts))
         with task.condition:
+            task.finalized = True
             task.condition.notify_all()
 
 
 @mcp.tool()
 def workbuddy_status(task_id: str = "") -> dict[str, Any]:
-    """Check WorkBuddy desktop connectivity, or inspect one dispatched task."""
+    """Check desktop connectivity and CLI installation (not CLI login), or inspect one task."""
     if task_id:
         with TASKS_LOCK:
             task = TASKS.get(task_id)
@@ -368,6 +448,7 @@ def workbuddy_status(task_id: str = "") -> dict[str, Any]:
         return {
             "ok": True,
             "connected": True,
+            "cli_available": bool(cli.command()),
             "endpoint": server.acp_endpoint,
             "sidecar_pid": server.sidecar_pid,
             "host_session_id": server.session_host_id,
@@ -379,7 +460,17 @@ def workbuddy_status(task_id: str = "") -> dict[str, Any]:
             else "isolated_runtime_per_task",
         }
     except Exception as exc:
-        return {"ok": False, "connected": False, "error": str(exc)}
+        available = bool(cli.command())
+        return {
+            "ok": available,
+            "connected": False,
+            "cli_available": available,
+            "runtime": "cli" if available else None,
+            "desktop_error": "桌面服务不可用，可用独立 CLI 进行文本问答。"
+            if available
+            else str(exc),
+            "error": None if available else str(exc),
+        }
 
 
 @mcp.tool()
@@ -393,8 +484,11 @@ def workbuddy_start(
     resume_session_id: str = "",
     review_target: str = "",
     resume_review: bool = False,
+    transport: str = "auto",
 ) -> dict[str, Any]:
-    """Start an authorized WorkBuddy task once. Wait on this task_id. Use workbuddy_card and the visualize skill for a single final inline card in the chat. No browser or popup."""
+    """Dispatch once. auto prefers desktop and can fall back to CodeBuddy CLI for text. For desktop tools, desktop-only accounts or reviews choose desktop. cli uses the CLI login and syncs finished Q&A to local desktop history. Wait on task_id and display workbuddy_card inline."""
+    if transport not in ("auto", "desktop", "cli"):
+        return {"ok": False, "error": "transport must be auto, desktop or cli"}
     working_dir = Path(cwd or Path.cwd()).resolve()
     if not working_dir.is_dir():
         return {"ok": False, "error": f"cwd is not a directory: {working_dir}"}
@@ -445,6 +539,7 @@ def workbuddy_start(
         cwd=str(working_dir),
         identity=canonical_identity,
         model=model.strip(),
+        transport=transport,
         reasoning_effort=reasoning_effort.strip(),
         resume_session_id=canonical_resume_session_id,
         review_target=canonical_review_target,
@@ -464,13 +559,14 @@ def workbuddy_start(
         "card_tracked": tracked,
         "display": "inline card",
         "task_id": task_id,
-        "state": task.state,
+        "state": _public(task)["state"],
         "history": task.history,
         "cwd": task.cwd,
         "resume_session_id": task.resume_session_id or None,
         "review_target": task.review_target or None,
         "resume_review": task.resume_review,
-        "model": task.model or "deepseek-v4.1-flash",
+        "model": task.model or None,
+        "transport": transport,
         "reasoning_effort": task.reasoning_effort or None,
     }
 
@@ -482,9 +578,10 @@ def workbuddy_wait(task_id: str, timeout_seconds: int = 55) -> dict[str, Any]:
         task = TASKS.get(task_id)
     if not task:
         return {"ok": False, "error": f"Unknown task_id: {task_id}"}
-    if task.state not in {"completed", "failed", "cancelled"}:
-        with task.condition:
-            task.condition.wait(timeout=max(0, min(timeout_seconds, 55)))
+    with task.condition:
+        task.condition.wait_for(
+            lambda: task.finalized, timeout=max(0, min(timeout_seconds, 55))
+        )
     return {"ok": True, **_public(task)}
 
 
@@ -495,22 +592,27 @@ def workbuddy_cancel(task_id: str) -> dict[str, Any]:
         task = TASKS.get(task_id)
     if not task:
         return {"ok": False, "error": f"Unknown task_id: {task_id}"}
-    client = task.client
-    if not client or not task.session_id:
-        return {
-            "ok": False,
-            "state": task.state,
-            "error": "Task is not cancellable right now",
-        }
-    try:
-        client.notify("session/cancel", {"sessionId": task.session_id})
-        task.cancel_requested = True
-        task.state = "cancelling"
-        monitor.safe(monitor.update, task)
-        task.updated_at = time.time()
-        return {"ok": True, **_public(task)}
-    except WorkBuddyError as exc:
-        return {"ok": False, "state": task.state, "error": str(exc)}
+    with task.condition:
+        client = task.client
+        if (
+            not client
+            or not task.session_id
+            or task.state not in ("running", "observing")
+        ):
+            return {
+                "ok": False,
+                "state": task.state,
+                "error": "Task is not cancellable right now",
+            }
+        try:
+            client.notify("session/cancel", {"sessionId": task.session_id})
+            task.cancel_requested = True
+            task.state = "cancelling"
+            monitor.safe(monitor.update, task)
+            task.updated_at = time.time()
+            return {"ok": True, **_public(task)}
+        except WorkBuddyError as exc:
+            return {"ok": False, "state": task.state, "error": str(exc)}
 
 
 @mcp.tool()

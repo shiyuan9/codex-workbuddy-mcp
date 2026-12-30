@@ -40,7 +40,7 @@ def register(t):
                 t.task_id,
                 t.prompt,
                 "",
-                t.model or "deepseek-v4.1-flash",
+                t.model or "",
                 t.state,
                 t.created_at,
                 None,
@@ -60,8 +60,18 @@ def update(t, text="", detail=""):
     with closing(connect()) as db, db:
         db.execute(
             """UPDATE jobs SET status=?,answer=CASE WHEN ?!='' THEN ? ELSE answer END,
-          error=?,ended=?,seq=seq+1,detail=? WHERE id=? AND ended IS NULL""",
-            (t.state, text, text, t.error or "", t.finished_at, detail, t.task_id),
+          error=?,ended=?,seq=seq+1,detail=?,model=? WHERE id=? AND ended IS NULL""",
+            (
+                t.state,
+                text,
+                text,
+                t.error or "",
+                t.finished_at,
+                detail,
+                ("CLI · " if getattr(t, "runtime", "") == "cli" else "")
+                + (t.model or ""),
+                t.task_id,
+            ),
         )
 
 
@@ -88,16 +98,27 @@ class Stream:
         self.lock = threading.RLock()
         self.pending = None
         self.detail = ""
+        self.closed = False
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            if self.pending:
+                self.pending.cancel()
+                self.pending = None
 
     def flush(self):
         with self.lock:
+            if self.closed:
+                return
             self.pending = None
             self.last = time.monotonic()
             safe(update, self.task, "".join(self.parts), self.detail)
 
     def feed(self, event):
         with self.lock:
-            self.accept(event)
+            if not self.closed:
+                self.accept(event)
 
     def accept(self, event):
         from workbuddy_bridge.acp import _message_text
